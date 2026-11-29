@@ -1,33 +1,43 @@
 # RecompCrushCorp
 
-Headless auditing, portability CLI, automated test suite, and GitHub Actions CI/CD scaffolding for reverse engineering and cross-platform recompilation research targeting Unity `6000.3.6f1` Mono builds.
+Hybrid **Rust + C# (.NET / Unity 6)** native plugin, headless auditing CLI, automated test suite, and GitHub Actions CI/CD scaffolding for cross-platform reverse engineering and recompilation targeting Unity `6000.3.6f1` Mono builds.
 
 ## Structure
 
-- `src/RecompCrushCorp.Core/` — Cross-platform utilities and static auditors:
-  - `NaturalSortComparer`: pure-C# natural filename ordering replacing Windows `shlwapi.dll!StrCmpLogicalW`.
-  - `SaveSlotParser`: `SaveData<index>` slot filename parser and sorter.
-  - `BuildAuditor`: Unity build directory backend, version, size, and Windows-only native plugin scanner.
-  - `SourceAuditor`: C# source scanner for Windows P/Invoke boundaries and DOTS compiler-generated artifacts.
-- `src/RecompCrushCorp.Cli/` — Headless CLI wrapper around `RecompCrushCorp.Core`.
-- `tests/RecompCrushCorp.Tests/` — xUnit test suite (`dotnet test`).
-- `.github/workflows/ci.yml` — Automated headless .NET 10 build, xUnit tests, and CLI smoke tests.
+- `native/crush_native/` — Cross-platform Rust native plugin (`libcrush_native.so` / `crush_native.dll`) exposing C ABI functions:
+  - `crush_native_abi_version`: ABI version check.
+  - `crush_natural_compare_utf8`: cross-platform replacement for Windows `shlwapi.dll!StrCmpLogicalW`.
+  - `crush_parse_save_slot_index`: `SaveData<index>` slot filename parser.
+  - `crush_fracture_*`: planar triangle mesh slicing engine (`FractureContext`) serving as a portable native foundation to replace Windows-only `RFLib_CNative_2018.dll`.
+- `src/RecompCrushCorp.Core/` — Managed C# library, `NativeBridge` FFI resolver, and static build/source auditors (`BuildAuditor`, `SourceAuditor`, `NaturalSortComparer`, `SaveSlotParser`).
+- `src/RecompCrushCorp.Cli/` — Headless CLI wrapper around `RecompCrushCorp.Core` and `crush_native`.
+- `unity-bridge/CrushNativePlugin.cs` — Drop-in Unity P/Invoke wrapper for Linux, Android, and Windows builds.
+- `tests/RecompCrushCorp.Tests/` — xUnit test suite covering managed logic, FFI parity, planar mesh slicing, and CLI commands.
+- `.github/workflows/ci.yml` — Automated Rust (`cargo test` + `cargo build --release`) and .NET 10 (`dotnet test` + FFI CLI smoke checks) workflow.
 - `.github/workflows/unity-build.yml` — Manual `workflow_dispatch` template for Unity `6000.3.6f1` builds (`StandaloneLinux64` / `Android`) via `game-ci/unity-builder`.
 - `SESSION_INSTALLS.md` — Recorded toolchain and workspace setup notes.
 
 ## Usage
 
-Run all tests locally:
+Build and test the Rust native plugin:
 
 ```bash
-dotnet test RecompCrushCorp.sln
+cargo test --manifest-path native/crush_native/Cargo.toml
+cargo build --release --manifest-path native/crush_native/Cargo.toml
+```
+
+Run all .NET + Rust FFI tests locally:
+
+```bash
+dotnet test RecompCrushCorp.sln --configuration Release
 ```
 
 Run the headless CLI:
 
 ```bash
 dotnet run --project src/RecompCrushCorp.Cli -- --help
-dotnet run --project src/RecompCrushCorp.Cli -- natural-sort --json SaveData10 SaveData2 SaveData1
+dotnet run --project src/RecompCrushCorp.Cli -- native-info --strict --json
+dotnet run --project src/RecompCrushCorp.Cli -- fracture-demo --json
 dotnet run --project src/RecompCrushCorp.Cli -- audit-build /path/to/game/build --json
 dotnet run --project src/RecompCrushCorp.Cli -- audit-source /path/to/decompiled/src --json
 ```

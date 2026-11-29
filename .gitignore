@@ -16,6 +16,9 @@ TestResults/
 *.user
 *.suo
 
+# Rust build artifacts
+target/
+
 # Unity Editor generated directories (for future Unity project export)
 [Ll]ibrary/
 [Tt]emp/

@@ -1,4 +1,4 @@
-name: Headless CLI & Tests
+name: Hybrid Rust & .NET CI
 
 on:
   push:
@@ -12,6 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test and build Rust native plugin (crush_native)
+        run: |
+          cargo test --manifest-path native/crush_native/Cargo.toml
+          cargo build --release --manifest-path native/crush_native/Cargo.toml
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -23,10 +31,12 @@ jobs:
       - name: Build solution
         run: dotnet build RecompCrushCorp.sln --no-restore --configuration Release
 
-      - name: Run unit and CLI tests
+      - name: Run unit, FFI, and CLI tests
         run: dotnet test RecompCrushCorp.sln --no-build --configuration Release --verbosity normal
 
-      - name: CLI smoke check
+      - name: CLI smoke check (with Rust FFI)
         run: |
           dotnet run --project src/RecompCrushCorp.Cli/RecompCrushCorp.Cli.csproj --no-build --configuration Release -- --help
+          dotnet run --project src/RecompCrushCorp.Cli/RecompCrushCorp.Cli.csproj --no-build --configuration Release -- native-info --strict --json
+          dotnet run --project src/RecompCrushCorp.Cli/RecompCrushCorp.Cli.csproj --no-build --configuration Release -- fracture-demo --json
           dotnet run --project src/RecompCrushCorp.Cli/RecompCrushCorp.Cli.csproj --no-build --configuration Release -- natural-sort --json SaveData10 SaveData2 SaveData1

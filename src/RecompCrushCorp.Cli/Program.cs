@@ -58,6 +58,8 @@ public static class CliRunner
                 "save-slot" => HandleSaveSlot(rest, asJson, stdout, stderr),
                 "audit-build" => HandleAuditBuild(rest, asJson, strict, stdout, stderr),
                 "audit-source" => HandleAuditSource(rest, asJson, strict, stdout, stderr),
+                "native-info" => HandleNativeInfo(asJson, strict, stdout, stderr),
+                "fracture-demo" => HandleFractureDemo(asJson, stdout, stderr),
                 _ => UnknownCommand(command, stderr)
             };
         }
@@ -178,6 +180,86 @@ public static class CliRunner
         return strict && !report.IsCrossPlatformReady ? ExitAuditFailed : ExitSuccess;
     }
 
+    private static int HandleNativeInfo(bool asJson, bool strict, TextWriter stdout, TextWriter stderr)
+    {
+        bool loaded = NativeBridge.TryGetAbiVersion(out uint abiVersion, out string? error);
+        var payload = new
+        {
+            Loaded = loaded,
+            AbiVersion = loaded ? (uint?)abiVersion : null,
+            LibraryPath = NativeBridge.ResolvedLibraryPath,
+            Error = error
+        };
+
+        if (asJson)
+        {
+            stdout.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+        }
+        else
+        {
+            stdout.WriteLine($"Native Loaded: {loaded}");
+            if (loaded)
+            {
+                stdout.WriteLine($"ABI Version:   {abiVersion}");
+                stdout.WriteLine($"Library Path:  {NativeBridge.ResolvedLibraryPath ?? "default"}");
+            }
+            else
+            {
+                stderr.WriteLine($"Native Load Error: {error}");
+            }
+        }
+
+        return strict && !loaded ? ExitAuditFailed : ExitSuccess;
+    }
+
+    private static int HandleFractureDemo(bool asJson, TextWriter stdout, TextWriter stderr)
+    {
+        if (!NativeBridge.TryGetAbiVersion(out _, out string? error))
+        {
+            stderr.WriteLine($"Error: crush_native library not loaded ({error}).");
+            return ExitIoError;
+        }
+
+        CrushVec3[] vertices =
+        [
+            new(-1f, -1f, -1f),
+            new(1f, -1f, -1f),
+            new(1f, 1f, -1f),
+            new(-1f, 1f, -1f),
+            new(-1f, -1f, 1f),
+            new(1f, -1f, 1f),
+            new(1f, 1f, 1f),
+            new(-1f, 1f, 1f)
+        ];
+        uint[] indices =
+        [
+            0, 2, 1, 0, 3, 2,
+            4, 5, 6, 4, 6, 7,
+            0, 1, 5, 0, 5, 4,
+            2, 3, 7, 2, 7, 6,
+            0, 4, 7, 0, 7, 3,
+            1, 2, 6, 1, 6, 5
+        ];
+
+        CrushSliceSummary summary = NativeBridge.SliceMeshByPlane(
+            vertices,
+            indices,
+            new CrushVec3(0f, 0f, 0f),
+            new CrushVec3(0f, 1f, 0f));
+
+        if (asJson)
+        {
+            stdout.WriteLine(JsonSerializer.Serialize(summary, JsonOptions));
+        }
+        else
+        {
+            stdout.WriteLine($"Front: {summary.FrontVertexCount} verts, {summary.FrontIndexCount / 3} tris");
+            stdout.WriteLine($"Back:  {summary.BackVertexCount} verts, {summary.BackIndexCount / 3} tris");
+        }
+
+        return ExitSuccess;
+    }
+
     private static int UnknownCommand(string command, TextWriter stderr)
     {
         stderr.WriteLine($"Unknown command: '{command}'. Run with --help for usage.");
@@ -192,5 +274,7 @@ public static class CliRunner
         writer.WriteLine("  save-slot [--json] <files...>            Parse and sort SaveData<N> slot filenames");
         writer.WriteLine("  audit-build [--json] [--strict] <dir>    Audit a shipped Unity build directory");
         writer.WriteLine("  audit-source [--json] [--strict] <dir>   Audit decompiled C# source for portability");
+        writer.WriteLine("  native-info [--json] [--strict]          Inspect loaded Rust crush_native FFI status");
+        writer.WriteLine("  fracture-demo [--json]                   Run a headless Rust planar slice on a unit cube");
     }
 }
