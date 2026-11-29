@@ -1,0 +1,58 @@
+name: Unity Player Build (Linux & Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_platform:
+        description: "Unity build target"
+        required: true
+        default: "StandaloneLinux64"
+        type: choice
+        options:
+          - StandaloneLinux64
+          - Android
+      unity_project_path:
+        description: "Path to reconstructed Unity project root (must contain Assets/, Packages/, ProjectSettings/)"
+        required: true
+        default: "unity-project"
+        type: string
+
+jobs:
+  unity-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space on runner
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: ${{ inputs.target_platform != 'Android' }}
+          dotnet: false
+          haskell: true
+          large-packages: true
+          docker-images: true
+
+      - name: Verify Unity project structure
+        run: |
+          test -d "${{ inputs.unity_project_path }}/Assets"
+          test -d "${{ inputs.unity_project_path }}/Packages"
+          test -d "${{ inputs.unity_project_path }}/ProjectSettings"
+
+      - name: Build Unity project (${{ inputs.target_platform }})
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          unityVersion: "6000.3.6f1"
+          targetPlatform: ${{ inputs.target_platform }}
+          projectPath: ${{ inputs.unity_project_path }}
+          buildName: CrushCorpRecomp
+          buildsPath: builds
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CrushCorpRecomp-${{ inputs.target_platform }}
+          path: builds/${{ inputs.target_platform }}
+          if-no-files-found: error

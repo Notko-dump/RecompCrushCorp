@@ -1,0 +1,32 @@
+name: Headless CLI & Tests
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore RecompCrushCorp.sln
+
+      - name: Build solution
+        run: dotnet build RecompCrushCorp.sln --no-restore --configuration Release
+
+      - name: Run unit and CLI tests
+        run: dotnet test RecompCrushCorp.sln --no-build --configuration Release --verbosity normal
+
+      - name: CLI smoke check
+        run: |
+          dotnet run --project src/RecompCrushCorp.Cli/RecompCrushCorp.Cli.csproj --no-build --configuration Release -- --help
+          dotnet run --project src/RecompCrushCorp.Cli/RecompCrushCorp.Cli.csproj --no-build --configuration Release -- natural-sort --json SaveData10 SaveData2 SaveData1
