@@ -18,6 +18,13 @@ public readonly record struct CrushSliceSummary(
     CrushVec3 FrontCentroid,
     CrushVec3 BackCentroid);
 
+public sealed record CrushSliceResult(
+    CrushSliceSummary Summary,
+    CrushVec3[] FrontVertices,
+    uint[] FrontIndices,
+    CrushVec3[] BackVertices,
+    uint[] BackIndices);
+
 /// <summary>
 /// SafeHandle wrapping a native Rust `FractureContext` pointer.
 /// </summary>
@@ -139,7 +146,15 @@ public static partial class NativeBridge
         ReadOnlySpan<CrushVec3> vertices,
         ReadOnlySpan<uint> indices,
         CrushVec3 planeOrigin,
-        CrushVec3 planeNormal)
+        CrushVec3 planeNormal) =>
+        SliceMeshWithBuffers(vertices, indices, planeOrigin, planeNormal, copyBuffers: false).Summary;
+
+    public static CrushSliceResult SliceMeshWithBuffers(
+        ReadOnlySpan<CrushVec3> vertices,
+        ReadOnlySpan<uint> indices,
+        CrushVec3 planeOrigin,
+        CrushVec3 planeNormal,
+        bool copyBuffers = true)
     {
         using FractureContextHandle ctx = crush_fracture_ctx_new();
         if (ctx.IsInvalid)
@@ -172,7 +187,50 @@ public static partial class NativeBridge
             throw new ArgumentException($"Native planar slice rejected with status {sliceStatus}.");
         }
 
-        return summary;
+        if (!copyBuffers)
+        {
+            return new CrushSliceResult(summary, [], [], [], []);
+        }
+
+        var frontVerts = new CrushVec3[summary.FrontVertexCount];
+        var frontIndices = new uint[summary.FrontIndexCount];
+        var backVerts = new CrushVec3[summary.BackVertexCount];
+        var backIndices = new uint[summary.BackIndexCount];
+
+        unsafe
+        {
+            fixed (CrushVec3* fvPtr = frontVerts)
+            fixed (uint* fiPtr = frontIndices)
+            {
+                int copyFront = crush_fracture_copy_front_mesh(
+                    ctx,
+                    (IntPtr)fvPtr,
+                    (nuint)frontVerts.Length,
+                    (IntPtr)fiPtr,
+                    (nuint)frontIndices.Length);
+                if (copyFront != StatusOk)
+                {
+                    throw new InvalidOperationException($"crush_fracture_copy_front_mesh failed with status {copyFront}.");
+                }
+            }
+
+            fixed (CrushVec3* bvPtr = backVerts)
+            fixed (uint* biPtr = backIndices)
+            {
+                int copyBack = crush_fracture_copy_back_mesh(
+                    ctx,
+                    (IntPtr)bvPtr,
+                    (nuint)backVerts.Length,
+                    (IntPtr)biPtr,
+                    (nuint)backIndices.Length);
+                if (copyBack != StatusOk)
+                {
+                    throw new InvalidOperationException($"crush_fracture_copy_back_mesh failed with status {copyBack}.");
+                }
+            }
+        }
+
+        return new CrushSliceResult(summary, frontVerts, frontIndices, backVerts, backIndices);
     }
 
     private static IntPtr ResolveLibrary(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
@@ -278,4 +336,22 @@ public static partial class NativeBridge
         CrushVec3 planeOrigin,
         CrushVec3 planeNormal,
         out CrushSliceSummary outSummary);
+
+    [LibraryImport(LibraryName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    internal static partial int crush_fracture_copy_front_mesh(
+        FractureContextHandle ctx,
+        IntPtr outVerticesPtr,
+        nuint outVertexCapacity,
+        IntPtr outIndicesPtr,
+        nuint outIndexCapacity);
+
+    [LibraryImport(LibraryName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    internal static partial int crush_fracture_copy_back_mesh(
+        FractureContextHandle ctx,
+        IntPtr outVerticesPtr,
+        nuint outVertexCapacity,
+        IntPtr outIndicesPtr,
+        nuint outIndexCapacity);
 }

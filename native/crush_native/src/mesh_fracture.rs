@@ -167,6 +167,19 @@ impl FractureContext {
             back_centroid: self.back.centroid(),
         })
     }
+
+    pub fn copy_piece_buffers(
+        piece: &MeshPiece,
+        out_vertices: &mut [CrushVec3],
+        out_indices: &mut [u32],
+    ) -> Result<(), &'static str> {
+        if out_vertices.len() < piece.vertices.len() || out_indices.len() < piece.indices.len() {
+            return Err("Caller output buffer is smaller than sliced mesh piece.");
+        }
+        out_vertices[..piece.vertices.len()].copy_from_slice(&piece.vertices);
+        out_indices[..piece.indices.len()].copy_from_slice(&piece.indices);
+        Ok(())
+    }
 }
 
 fn signed_distance(point: CrushVec3, origin: CrushVec3, unit_normal: CrushVec3) -> f32 {

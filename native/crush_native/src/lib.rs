@@ -171,3 +171,84 @@ pub unsafe extern "C" fn crush_fracture_slice_plane(
         Err(_) => STATUS_ERR_INVALID_ARG,
     }
 }
+
+/// Copies the sliced front mesh piece vertices and triangle indices into caller buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn crush_fracture_copy_front_mesh(
+    ctx: *const FractureContext,
+    out_vertices_ptr: *mut CrushVec3,
+    out_vertex_capacity: usize,
+    out_indices_ptr: *mut u32,
+    out_index_capacity: usize,
+) -> i32 {
+    unsafe {
+        copy_mesh_piece(
+            ctx,
+            true,
+            out_vertices_ptr,
+            out_vertex_capacity,
+            out_indices_ptr,
+            out_index_capacity,
+        )
+    }
+}
+
+/// Copies the sliced back mesh piece vertices and triangle indices into caller buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn crush_fracture_copy_back_mesh(
+    ctx: *const FractureContext,
+    out_vertices_ptr: *mut CrushVec3,
+    out_vertex_capacity: usize,
+    out_indices_ptr: *mut u32,
+    out_index_capacity: usize,
+) -> i32 {
+    unsafe {
+        copy_mesh_piece(
+            ctx,
+            false,
+            out_vertices_ptr,
+            out_vertex_capacity,
+            out_indices_ptr,
+            out_index_capacity,
+        )
+    }
+}
+
+unsafe fn copy_mesh_piece(
+    ctx: *const FractureContext,
+    is_front: bool,
+    out_vertices_ptr: *mut CrushVec3,
+    out_vertex_capacity: usize,
+    out_indices_ptr: *mut u32,
+    out_index_capacity: usize,
+) -> i32 {
+    if ctx.is_null()
+        || (out_vertex_capacity > 0 && out_vertices_ptr.is_null())
+        || (out_index_capacity > 0 && out_indices_ptr.is_null())
+    {
+        return STATUS_ERR_NULL;
+    }
+
+    let ctx_ref = unsafe { &*ctx };
+    let piece = if is_front {
+        &ctx_ref.front
+    } else {
+        &ctx_ref.back
+    };
+
+    let out_vertices = if out_vertex_capacity == 0 {
+        &mut []
+    } else {
+        unsafe { slice::from_raw_parts_mut(out_vertices_ptr, out_vertex_capacity) }
+    };
+    let out_indices = if out_index_capacity == 0 {
+        &mut []
+    } else {
+        unsafe { slice::from_raw_parts_mut(out_indices_ptr, out_index_capacity) }
+    };
+
+    match FractureContext::copy_piece_buffers(piece, out_vertices, out_indices) {
+        Ok(()) => STATUS_OK,
+        Err(_) => STATUS_ERR_INVALID_ARG,
+    }
+}

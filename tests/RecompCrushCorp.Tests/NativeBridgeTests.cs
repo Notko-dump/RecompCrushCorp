@@ -58,15 +58,19 @@ public sealed class NativeBridgeTests
             1, 2, 6, 1, 6, 5
         ];
 
-        CrushSliceSummary summary = NativeBridge.SliceMeshByPlane(
+        CrushSliceResult result = NativeBridge.SliceMeshWithBuffers(
             vertices,
             indices,
             new CrushVec3(0f, 0f, 0f),
             new CrushVec3(0f, 1f, 0f));
 
-        Assert.True(summary.FrontIndexCount > 0);
-        Assert.True(summary.BackIndexCount > 0);
-        Assert.True(summary.FrontCentroid.Y > 0f);
-        Assert.True(summary.BackCentroid.Y < 0f);
+        Assert.True(result.Summary.FrontIndexCount > 0);
+        Assert.True(result.Summary.BackIndexCount > 0);
+        Assert.True(result.Summary.FrontCentroid.Y > 0f);
+        Assert.True(result.Summary.BackCentroid.Y < 0f);
+        Assert.Equal((int)result.Summary.FrontVertexCount, result.FrontVertices.Length);
+        Assert.Equal((int)result.Summary.BackVertexCount, result.BackVertices.Length);
+        Assert.All(result.FrontVertices, v => Assert.True(v.Y >= -1e-5f));
+        Assert.All(result.BackVertices, v => Assert.True(v.Y <= 1e-5f));
     }
 }

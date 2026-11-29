@@ -33,6 +33,34 @@ jobs:
           large-packages: true
           docker-images: true
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ inputs.target_platform == 'Android' && 'aarch64-linux-android' || 'x86_64-unknown-linux-gnu' }}
+
+      - name: Build Rust native plugin (${{ inputs.target_platform }})
+        run: |
+          if [ "${{ inputs.target_platform }}" = "Android" ]; then
+            cargo install cargo-ndk --locked
+            mkdir -p "${{ inputs.unity_project_path }}/Assets/Plugins/Android"
+            (cd native/crush_native && cargo ndk -t arm64-v8a -o "../../${{ inputs.unity_project_path }}/Assets/Plugins/Android" build --release)
+          else
+            cargo build --release --manifest-path native/crush_native/Cargo.toml
+            mkdir -p "${{ inputs.unity_project_path }}/Assets/Plugins/x86_64"
+            cp native/crush_native/target/release/libcrush_native.so "${{ inputs.unity_project_path }}/Assets/Plugins/x86_64/"
+          fi
+
+      - name: Stage Unity bridge scripts and project baseline
+        run: |
+          mkdir -p "${{ inputs.unity_project_path }}/Assets/Scripts/Native"
+          mkdir -p "${{ inputs.unity_project_path }}/Assets/Editor"
+          mkdir -p "${{ inputs.unity_project_path }}/Packages"
+          mkdir -p "${{ inputs.unity_project_path }}/ProjectSettings"
+          cp unity-bridge/CrushNativePlugin.cs "${{ inputs.unity_project_path }}/Assets/Scripts/Native/"
+          cp unity-bridge/Editor/*.cs "${{ inputs.unity_project_path }}/Assets/Editor/"
+          test -f "${{ inputs.unity_project_path }}/Packages/manifest.json" || cp unity-bridge/Packages/manifest.json "${{ inputs.unity_project_path }}/Packages/manifest.json"
+          test -f "${{ inputs.unity_project_path }}/ProjectSettings/ProjectVersion.txt" || cp unity-bridge/ProjectSettings/ProjectVersion.txt "${{ inputs.unity_project_path }}/ProjectSettings/ProjectVersion.txt"
+
       - name: Verify Unity project structure
         run: |
           test -d "${{ inputs.unity_project_path }}/Assets"
@@ -47,6 +75,7 @@ jobs:
           unityVersion: "6000.3.6f1"
           targetPlatform: ${{ inputs.target_platform }}
           projectPath: ${{ inputs.unity_project_path }}
+          buildMethod: ${{ inputs.target_platform == 'Android' && 'RecompCrushCorp.Editor.CrushBuildCli.BuildAndroid' || 'RecompCrushCorp.Editor.CrushBuildCli.BuildLinux64' }}
           buildName: CrushCorpRecomp
           buildsPath: builds
 

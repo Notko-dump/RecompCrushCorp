@@ -58,6 +58,7 @@ public static class CliRunner
                 "save-slot" => HandleSaveSlot(rest, asJson, stdout, stderr),
                 "audit-build" => HandleAuditBuild(rest, asJson, strict, stdout, stderr),
                 "audit-source" => HandleAuditSource(rest, asJson, strict, stdout, stderr),
+                "audit-unity-export" => HandleAuditUnityExport(rest, asJson, strict, stdout, stderr),
                 "native-info" => HandleNativeInfo(asJson, strict, stdout, stderr),
                 "fracture-demo" => HandleFractureDemo(asJson, stdout, stderr),
                 _ => UnknownCommand(command, stderr)
@@ -180,6 +181,43 @@ public static class CliRunner
         return strict && !report.IsCrossPlatformReady ? ExitAuditFailed : ExitSuccess;
     }
 
+    private static int HandleAuditUnityExport(string[] args, bool asJson, bool strict, TextWriter stdout, TextWriter stderr)
+    {
+        if (args.Length != 1)
+        {
+            stderr.WriteLine("Usage: audit-unity-export [--json] [--strict] <export-dir>");
+            return ExitUsageError;
+        }
+
+        UnityExportAuditReport report = UnityExportAuditor.Audit(args[0]);
+        if (asJson)
+        {
+            stdout.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+        }
+        else
+        {
+            stdout.WriteLine($"Export Directory:  {report.ExportDirectory}");
+            stdout.WriteLine($"ProjectSettings:   {report.HasProjectSettings} (missing: {report.MissingCoreProjectSettings.Count})");
+            stdout.WriteLine($"Packages Manifest: {report.HasPackagesManifest}");
+            stdout.WriteLine($"Scenes:            {report.Scenes.Count}");
+            stdout.WriteLine($"Materials/Shaders: {report.MaterialCount} / {report.ShaderCount} (dummy: {report.DummyShaderCount})");
+            stdout.WriteLine($"Meshes/Textures:   {report.MeshCount} / {report.TextureCount}");
+            stdout.WriteLine($"Animations/Ctrl:   {report.AnimationClipCount} / {report.AnimatorControllerCount}");
+            stdout.WriteLine($"AudioClips:        {report.AudioClipCount}");
+            stdout.WriteLine($"Character Ready:   {report.HasCharacterShadersAndAnimation}");
+            stdout.WriteLine($"Environment Ready: {report.HasEnvironmentRenderingAssets}");
+        }
+
+        bool isHealthy = report.HasProjectSettings &&
+                         report.MissingCoreProjectSettings.Count == 0 &&
+                         report.HasCharacterShadersAndAnimation &&
+                         report.HasEnvironmentRenderingAssets &&
+                         report.DummyShaderCount == 0 &&
+                         report.HasPackagesManifest;
+
+        return strict && !isHealthy ? ExitAuditFailed : ExitSuccess;
+    }
+
     private static int HandleNativeInfo(bool asJson, bool strict, TextWriter stdout, TextWriter stderr)
     {
         bool loaded = NativeBridge.TryGetAbiVersion(out uint abiVersion, out string? error);
@@ -272,9 +310,10 @@ public static class CliRunner
         writer.WriteLine("Commands:");
         writer.WriteLine("  natural-sort [--json] <items...>         Sort strings with cross-platform natural ordering");
         writer.WriteLine("  save-slot [--json] <files...>            Parse and sort SaveData<N> slot filenames");
-        writer.WriteLine("  audit-build [--json] [--strict] <dir>    Audit a shipped Unity build directory");
-        writer.WriteLine("  audit-source [--json] [--strict] <dir>   Audit decompiled C# source for portability");
-        writer.WriteLine("  native-info [--json] [--strict]          Inspect loaded Rust crush_native FFI status");
+        writer.WriteLine("  audit-build [--json] [--strict] <dir>         Audit a shipped Unity build directory");
+        writer.WriteLine("  audit-source [--json] [--strict] <dir>        Audit decompiled C# source for portability");
+        writer.WriteLine("  audit-unity-export [--json] [--strict] <dir>  Audit an AssetRipper-exported Unity project");
+        writer.WriteLine("  native-info [--json] [--strict]               Inspect loaded Rust crush_native FFI status");
         writer.WriteLine("  fracture-demo [--json]                   Run a headless Rust planar slice on a unit cube");
     }
 }

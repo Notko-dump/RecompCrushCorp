@@ -66,5 +66,21 @@ namespace RecompCrushCorp.UnityBridge
             NativeVec3 planeOrigin,
             NativeVec3 planeNormal,
             out NativeSliceSummary outSummary);
+
+        [DllImport(PluginName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int crush_fracture_copy_front_mesh(
+            IntPtr ctx,
+            [Out] NativeVec3[] outVertices,
+            UIntPtr outVertexCapacity,
+            [Out] uint[] outIndices,
+            UIntPtr outIndexCapacity);
+
+        [DllImport(PluginName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int crush_fracture_copy_back_mesh(
+            IntPtr ctx,
+            [Out] NativeVec3[] outVertices,
+            UIntPtr outVertexCapacity,
+            [Out] uint[] outIndices,
+            UIntPtr outIndexCapacity);
     }
 }

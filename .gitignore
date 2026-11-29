@@ -1,5 +1,7 @@
 # Shipped game build & archives (copyrighted / oversized binaries)
 Alpha_v0.2.1e/
+unity-export/
+unity-project/
 *.7z
 *.zip
 
@@ -8,6 +10,7 @@ recomp-src/
 
 # Local agent tools and runtimes
 .agents/
+unity-bridge/prebuilt/
 
 # .NET build artifacts
 bin/

@@ -9,9 +9,9 @@ Hybrid **Rust + C# (.NET / Unity 6)** native plugin, headless auditing CLI, auto
   - `crush_natural_compare_utf8`: cross-platform replacement for Windows `shlwapi.dll!StrCmpLogicalW`.
   - `crush_parse_save_slot_index`: `SaveData<index>` slot filename parser.
   - `crush_fracture_*`: planar triangle mesh slicing engine (`FractureContext`) serving as a portable native foundation to replace Windows-only `RFLib_CNative_2018.dll`.
-- `src/RecompCrushCorp.Core/` — Managed C# library, `NativeBridge` FFI resolver, and static build/source auditors (`BuildAuditor`, `SourceAuditor`, `NaturalSortComparer`, `SaveSlotParser`).
+- `src/RecompCrushCorp.Core/` — Managed C# library, `NativeBridge` FFI resolver, and static auditors (`BuildAuditor`, `SourceAuditor`, `UnityExportAuditor`, `NaturalSortComparer`, `SaveSlotParser`).
 - `src/RecompCrushCorp.Cli/` — Headless CLI wrapper around `RecompCrushCorp.Core` and `crush_native`.
-- `unity-bridge/CrushNativePlugin.cs` — Drop-in Unity P/Invoke wrapper for Linux, Android, and Windows builds.
+- `unity-bridge/` — Drop-in Unity runtime P/Invoke wrapper (`CrushNativePlugin.cs`), Unity Editor asset optimizer/validator (`Editor/CrushUnityOptimizer.cs`), batchmode builder (`Editor/CrushBuildCli.cs`), and baseline `Packages/manifest.json` + `ProjectSettings/ProjectVersion.txt` (`6000.3.6f1`).
 - `tests/RecompCrushCorp.Tests/` — xUnit test suite covering managed logic, FFI parity, planar mesh slicing, and CLI commands.
 - `.github/workflows/ci.yml` — Automated Rust (`cargo test` + `cargo build --release`) and .NET 10 (`dotnet test` + FFI CLI smoke checks) workflow.
 - `.github/workflows/unity-build.yml` — Manual `workflow_dispatch` template for Unity `6000.3.6f1` builds (`StandaloneLinux64` / `Android`) via `game-ci/unity-builder`.
@@ -40,4 +40,5 @@ dotnet run --project src/RecompCrushCorp.Cli -- native-info --strict --json
 dotnet run --project src/RecompCrushCorp.Cli -- fracture-demo --json
 dotnet run --project src/RecompCrushCorp.Cli -- audit-build /path/to/game/build --json
 dotnet run --project src/RecompCrushCorp.Cli -- audit-source /path/to/decompiled/src --json
+dotnet run --project src/RecompCrushCorp.Cli -- audit-unity-export /path/to/unity-export --json
 ```
