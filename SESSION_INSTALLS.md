@@ -29,7 +29,11 @@ Installed via `sudo -n pacman -S --needed --noconfirm dotnet-sdk` on Arch Linux:
 - Verified stack via REA (`inspect_managed_artifact` & `inspect_managed_native_boundaries`):
   - Unity `6000.3.6f1` Mono (`netstandard 2.1`, URP, `Unity.Entities` / DOTS, `Unity.Burst`, `Unity.InputSystem` `1.18.0.0`, `RayFireAssembly` + `RFLib_DotNet_2018` -> `RFLib_CNative_2018.dll`, `MagicaClothV2`).
 
-## 4. Current Host Notes
+## 4. User-Space Tools (`~/.local/`)
 
-- Remaining disk space on `/`: `16G` free (`55G` / `74G` used).
+- `Unity Hub` `3.21.0` extracted from official `unityhub_3.21.0_amd64.deb` (SHA-256 `b90d3e38ecfac7b3cc5954b298cc8beec915250a4cb0038bb50781ee1fce0e25`) into `~/.local/opt/unityhub/` with symlink at `~/.local/bin/unityhub`.
+
+## 5. Current Host Notes
+
+- Remaining disk space on `/`: `12G` free (`59G` / `74G` used).
 - `gh` CLI accounts logged in: `kouzen-neo` (active) and `Notko-dump` (inactive).
